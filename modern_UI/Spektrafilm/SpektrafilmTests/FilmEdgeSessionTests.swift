@@ -14,6 +14,25 @@ import XCTest
 @MainActor
 final class FilmEdgeSessionTests: XCTestCase {
 
+    // LightBridge: old sidecars retain the upstream look, new values round-trip.
+    func testFilmColorOpacityPersistence() throws {
+        let legacy = try JSONDecoder().decode(Sidecar.self, from: Data("{}".utf8))
+        XCTAssertEqual(legacy.filmColorOpacity, 1)
+        for value in [0.0, 0.25, 0.5, 1.0] {
+            var sc = Sidecar()
+            sc.filmColorOpacity = value
+            sc.noFilm = false
+            sc.params.filmEdge.active = true
+            let back = try JSONDecoder().decode(Sidecar.self, from: JSONEncoder().encode(sc))
+            XCTAssertEqual(back.filmColorOpacity, value)
+            XCTAssertTrue(back.params.filmEdge.active)
+            XCTAssertFalse(back.noFilm)
+        }
+        XCTAssertEqual(Sidecar.normalizedFilmColorOpacity(-1), 0)
+        XCTAssertEqual(Sidecar.normalizedFilmColorOpacity(2), 1)
+        XCTAssertEqual(Sidecar.normalizedFilmColorOpacity(.nan), 1)
+    }
+
     // MARK: - the canvas keeps the print's proportion
 
     func testTheCanvasDrawsTheFilmCanvasInItsOwnProportion() async throws {
