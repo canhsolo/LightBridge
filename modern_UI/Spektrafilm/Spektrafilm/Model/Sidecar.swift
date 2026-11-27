@@ -174,9 +174,18 @@ struct Sidecar: Codable, Equatable, Sendable {
     /// The film settings are kept, so switching it off gives them back.
     var noFilm = false
 
+    /// LightBridge: amount of film color/tonal response, independent of effects.
+    /// Stored as 0...1; 1 preserves the upstream appearance. Rendering is
+    /// deliberately unchanged until the independent effects pipeline is wired.
+    var filmColorOpacity: Double = 1
+
+    static func normalizedFilmColorOpacity(_ value: Double) -> Double {
+        value.isFinite ? min(1, max(0, value)) : 1
+    }
+
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, decoder, decode, params, adjustments, geometry, masks, solvedEV, placementNeedsFit, state
-        case heldCrop, noFilm
+        case heldCrop, noFilm, filmColorOpacity
         /// Which file these settings belong to (`Source`). Written from the
         /// store's first version; absent in every sidecar that predates it.
         case source
@@ -204,6 +213,8 @@ struct Sidecar: Codable, Equatable, Sendable {
         source = try c.decodeIfPresent(Source.self, forKey: .source)
         heldCrop = try c.decodeIfPresent(Geometry.self, forKey: .heldCrop)
         noFilm = try c.decodeIfPresent(Bool.self, forKey: .noFilm) ?? false
+        filmColorOpacity = Self.normalizedFilmColorOpacity(
+            try c.decodeIfPresent(Double.self, forKey: .filmColorOpacity) ?? 1)
         if let g = try c.decodeIfPresent(Geometry.self, forKey: .geometry) {
             geometry = g
         } else if let legacy = try c.decodeIfPresent(CropRect.self, forKey: .crop) {
@@ -230,6 +241,8 @@ struct Sidecar: Codable, Equatable, Sendable {
         try c.encodeIfPresent(heldCrop, forKey: .heldCrop)
         if placementNeedsFit { try c.encode(placementNeedsFit, forKey: .placementNeedsFit) }
         if noFilm { try c.encode(noFilm, forKey: .noFilm) }
+        let opacity = Self.normalizedFilmColorOpacity(filmColorOpacity)
+        if opacity != 1 { try c.encode(opacity, forKey: .filmColorOpacity) }
         try c.encode(state, forKey: .state)
     }
 
